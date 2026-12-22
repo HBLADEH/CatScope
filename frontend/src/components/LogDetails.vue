@@ -96,7 +96,11 @@ function severityTagType(severity: string) {
 <template>
   <aside ref="panelRef" class="details-panel">
     <n-tabs v-model:value="activeTab" type="line" animated>
-      <template #suffix><n-button quaternary circle size="small" :aria-label="t('details.close')" @click="emit('close')"><n-icon :component="CloseOutline" /></n-button></template>
+      <template #suffix>
+        <n-button quaternary circle size="small" :aria-label="t('details.close')" @click="emit('close')">
+          <template #icon><n-icon :component="CloseOutline" /></template>
+        </n-button>
+      </template>
       <n-tab-pane name="details" :tab="t('details.title')">
         <template v-if="store.selectedLog">
           <dl class="log-metadata">
@@ -113,11 +117,13 @@ function severityTagType(severity: string) {
         <p v-else class="empty-copy">{{ t('details.selectLog') }}</p>
       </n-tab-pane>
       <n-tab-pane name="analysis" :tab="t('details.analysisTitle')">
-        <div class="analysis-toolbar"><n-button size="small" tertiary :disabled="store.filteredLogs.length === 0" @click="store.analyzeCurrentLogs">{{ t('workbench.reanalyze') }}</n-button></div>
+        <div class="analysis-toolbar">
+          <n-select v-if="compactIssuePicker && store.analysisResults.length" size="small" :value="selectedAnalysis?.id || null" :options="issueOptions" filterable :placeholder="t('workbench.chooseIssue')" :aria-label="t('workbench.chooseIssue')" @update:value="handleIssueChange" />
+          <n-button size="small" tertiary :disabled="store.filteredLogs.length === 0" @click="store.analyzeCurrentLogs">{{ t('workbench.reanalyze') }}</n-button>
+        </div>
         <p v-if="store.analysisResults.length === 0" class="empty-copy">{{ t('analysis.empty') }}</p>
         <template v-else>
-          <n-select v-if="compactIssuePicker" :value="selectedAnalysis?.id || null" :options="issueOptions" filterable :placeholder="t('workbench.chooseIssue')" :aria-label="t('workbench.chooseIssue')" @update:value="handleIssueChange" />
-          <div v-else class="analysis-queue">
+          <div v-if="!compactIssuePicker" class="analysis-queue">
             <button v-for="result in store.analysisResults" :key="result.id" type="button" class="analysis-result" :class="{ selected: selectedAnalysis?.id === result.id }" :aria-pressed="selectedAnalysis?.id === result.id" @click="selectIssue(result)">
               <strong>{{ analysisTitle(result) }}</strong>
               <span class="analysis-result-meta"><n-tag size="small" :type="severityTagType(result.severity)" :bordered="false">{{ analysisTypeLabel(result.type) }} · {{ severityLabel(result.severity) }}</n-tag><span>{{ result.timestamp || '-' }}</span></span>
@@ -126,7 +132,13 @@ function severityTagType(severity: string) {
           <article v-if="selectedAnalysis" class="analysis-content">
             <n-alert v-if="relatedHidden" type="info" :show-icon="false" class="related-hidden-alert">{{ t('workbench.relatedHidden') }}<n-button size="small" text type="primary" @click="emit('show-related', relatedIDs)">{{ t('workbench.showRelated') }}</n-button></n-alert>
             <p class="analysis-cause">{{ selectedAnalysis.reason || analysisSummary(selectedAnalysis) }}</p>
-            <div class="analysis-actions"><n-button size="small" type="primary" @click="copyAIContext(selectedAnalysis.id)">{{ t('analysis.copyContext') }}</n-button><n-button size="small" @click="exportAIContext(selectedAnalysis.id)">{{ t('analysis.exportContext') }}</n-button><n-button v-if="hasRelatedEntries && !relatedHidden" size="small" quaternary circle :title="t('workbench.locateRelated')" :aria-label="t('workbench.locateRelated')" @click="locateSelected"><n-icon :component="LocateOutline" /></n-button></div>
+            <div class="analysis-actions">
+              <n-button size="small" type="primary" @click="copyAIContext(selectedAnalysis.id)">{{ t('analysis.copyContext') }}</n-button>
+              <n-button size="small" @click="exportAIContext(selectedAnalysis.id)">{{ t('analysis.exportContext') }}</n-button>
+              <n-button v-if="hasRelatedEntries && !relatedHidden" size="small" quaternary circle :title="t('workbench.locateRelated')" :aria-label="t('workbench.locateRelated')" @click="locateSelected">
+                <template #icon><n-icon :component="LocateOutline" /></template>
+              </n-button>
+            </div>
             <dl><dt>{{ t('details.package') }}</dt><dd>{{ selectedAnalysis.packageName || '-' }}</dd><dt>PID</dt><dd>{{ selectedAnalysis.pid || '-' }}</dd></dl>
             <h3>{{ t('analysis.keyFrames') }}</h3><ul><li v-for="frame in selectedAnalysis.keyFrames || []" :key="frame">{{ frame }}</li><li v-if="!selectedAnalysis.keyFrames?.length">-</li></ul>
             <h3>{{ t('analysis.suggestions') }}</h3><ul><li v-for="suggestion in analysisSuggestions(selectedAnalysis)" :key="suggestion">{{ suggestion }}</li></ul>

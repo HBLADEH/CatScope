@@ -31,14 +31,19 @@ function runAction(key: string | number) {
   <div class="build-panel-content">
     <div class="build-fields">
       <label class="build-project-field">{{ t('project.pathPlaceholder') }}
-        <div class="project-path-row"><n-input v-model:value="store.projectConfig.projectPath" @blur="store.saveProjectConfig" /><n-button :aria-label="t('workbench.chooseProject')" @click="store.chooseProjectDirectory"><n-icon :component="FolderOpenOutline" /></n-button></div>
+        <div class="project-path-row">
+          <n-input v-model:value="store.projectConfig.projectPath" @blur="store.saveProjectConfig" />
+          <n-button :aria-label="t('workbench.chooseProject')" @click="store.chooseProjectDirectory">
+            <template #icon><n-icon :component="FolderOpenOutline" /></template>
+          </n-button>
+        </div>
       </label>
       <label>{{ t('project.packagePlaceholder') }}<n-input v-model:value="store.projectConfig.packageName" :placeholder="store.selectedPackage || t('workbench.needPackage')" @blur="store.saveProjectConfig" /></label>
       <label>{{ t('project.apkPlaceholder') }}<n-input v-model:value="store.projectConfig.lastApkPath" @blur="store.saveProjectConfig" /></label>
     </div>
     <div class="build-action-row">
       <n-button type="primary" :loading="busy" :disabled="!canRun" :title="runHint" @click="store.buildInstallLaunch"><template #icon><n-icon :component="PlayOutline" /></template>{{ t('workbench.runPipeline') }}</n-button>
-      <n-dropdown trigger="click" :options="actions" @select="runAction"><n-button>{{ t('workbench.moreActions') }}<n-icon :component="ChevronDownOutline" /></n-button></n-dropdown>
+      <n-dropdown trigger="click" :options="actions" @select="runAction"><n-button>{{ t('workbench.moreActions') }}<n-icon class="menu-chevron" :component="ChevronDownOutline" /></n-button></n-dropdown>
       <span v-if="store.selectedDevice" class="settings-hint" :title="store.selectedDevice.serial">{{ t('workbench.targetDevice', { name: store.selectedDevice.model || store.selectedDevice.serial }) }}</span>
       <span v-if="phase" class="build-phase" aria-live="polite">{{ phase }}</span>
       <span v-else-if="runHint" class="settings-hint">{{ runHint }}</span>

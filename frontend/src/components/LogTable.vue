@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
+import { useDebounceFn, useResizeObserver } from '@vueuse/core'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { CopyOutline } from '@vicons/ionicons5'
 import { NIcon, useMessage, type DropdownOption } from 'naive-ui'
@@ -20,6 +20,24 @@ const headerRef = ref<HTMLElement | null>(null)
 function syncHeaderScroll() {
   if (headerRef.value && parentRef.value) headerRef.value.scrollLeft = parentRef.value.scrollLeft
 }
+// Keep a visible selection in view when a panel takes space from the table.
+let previousHeight = 0
+useResizeObserver(parentRef, ([entry]) => {
+  const viewport = parentRef.value
+  const height = entry.contentRect.height
+  const oldHeight = previousHeight
+  previousHeight = height
+  if (!viewport || !height || height >= oldHeight) return
+
+  const selected = viewport.querySelector<HTMLElement>('.log-row.selected')
+  if (!selected) return
+  const row = selected.getBoundingClientRect()
+  const top = row.top - viewport.getBoundingClientRect().top
+  if (top >= 0 && top < oldHeight && top + row.height > height) {
+    viewport.scrollTop += Math.min(top, top + row.height - height)
+  }
+})
+
 const selectedLogIDs = ref<Set<number>>(new Set())
 const lastSelectedIndex = ref<number | null>(null)
 const tagMenuOpen = ref(false)

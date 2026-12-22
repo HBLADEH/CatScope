@@ -73,7 +73,7 @@ Windows supports verified in-app updates and restart when the EXE directory is w
 
 **Offline use:** Use the source menu or empty workbench to open a `.txt`, `.log`, or `.jsonl` log file, or restore a `.catscope-session` file. No ADB or device is required.
 
-**Investigating an issue:** Open Issues to view local analysis results, inspect related logs, or copy AI Context. If filters hide the related logs, temporarily show them, then return to your original filtered results.
+**Investigating an issue:** Open Issues to view local analysis results, inspect related logs, or copy AI Context. If filters hide the related logs, temporarily show them, then return to your original filtered results. Press `Esc` to dismiss the level or More filters menu without closing the details panel.
 
 For `unauthorized` devices, approve USB debugging on the phone. For `offline` devices, try reconnecting or restarting ADB. See the [User Guide](./docs/USER_GUIDE.md) for full instructions.
 

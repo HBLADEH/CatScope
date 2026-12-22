@@ -5,7 +5,7 @@ CatScope is a lightweight Android Logcat debugging workbench. It helps with live
 ## Workbench Layout
 
 - The first row selects the workspace and log source, plus the device and app for live logs. The source menu opens log files, restores sessions, and returns to live mode.
-- The second row contains search, presets, levels, and More filters. Active tag, exclusion, and regex filters remain visible and can be cleared individually.
+- The second row contains search, presets, levels, and More filters. Active tag, exclusion, and regex filters remain visible and can be cleared individually. Press `Esc` to dismiss the level or More filters menu without closing the details panel.
 - Click a log row to inspect its full raw text on the right. Issues opens a compact issue list; select a result for its stack frames, suggestions, and AI Context actions.
 - Build & run opens the bottom task area. Drag its top edge, or focus the separator and use the arrow keys, to resize it. Collapsing it does not cancel ongoing work.
 - File provides session saving, Save as, and log exports. Edit the session name and notes in the save dialog; failed saves retain the input.

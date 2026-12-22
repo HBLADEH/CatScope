@@ -19,8 +19,8 @@ import {
   HammerOutline,
   PauseOutline,
   PlayOutline,
-  RefreshOutline,
-  StopOutline,
+  ReloadOutline,
+  Stop,
   TrashOutline,
   SettingsOutline,
   OptionsOutline
@@ -36,6 +36,8 @@ import type { UpdateInfo } from '@/types/backend'
 import { backend } from '@/utils/wails'
 
 const store = useLogStore()
+const levelFilterOpen = ref(false)
+const advancedFiltersOpen = ref(false)
 const settingsOpen = ref(false)
 const settingsTab = ref('general')
 const buildPanelOpen = ref(false)
@@ -358,7 +360,8 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
       textColorBase: dark ? '#DCE8F2' : '#203247',
       textColor1: dark ? '#EDF5FC' : '#082B49',
       textColor2: dark ? '#CBD9E5' : '#334B60',
-      textColor3: dark ? '#8EA6BB' : '#60758A',
+      textColor3: dark ? '#8EA6BB' : '#596F84',
+      placeholderColor: dark ? '#8EA6BB' : '#60758A',
       borderRadius: '6px',
       fontSize: '13px',
       heightMedium: '32px',
@@ -476,6 +479,15 @@ function handleViewportResize() {
 }
 function handleWorkbenchKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented || settingsOpen.value || saveSessionOpen.value || updateModalOpen.value || store.presetManagerOpen) return
+  // Naive UI handles Escape inside its dropdowns, including selects in the filter panel.
+  if (Array.from(document.querySelectorAll('.n-dropdown-menu, .n-base-select-menu')).some(menu => menu.getClientRects().length)) return
+  if (levelFilterOpen.value || advancedFiltersOpen.value) {
+    const trigger = levelFilterOpen.value ? '.level-filter-button' : '.advanced-filter-button'
+    levelFilterOpen.value = false
+    advancedFiltersOpen.value = false
+    document.querySelector<HTMLButtonElement>(trigger)?.focus()
+    return
+  }
   if (detailsPanelOpen.value) closeDetailsPanel()
   else buildPanelOpen.value = false
 }
@@ -492,38 +504,47 @@ function handleWorkbenchKeyDown(event: KeyboardEvent) {
               <n-select class="workspace-select" :value="store.activeWorkspaceID" :options="store.workspaceOptions" :placeholder="t('workspace.placeholder')" :aria-label="t('workspace.title')" @update:value="handleWorkspaceChange" />
               <span class="context-divider"></span>
               <n-dropdown trigger="click" :options="sourceOptions" @select="handleSourceSelect">
-                <n-button class="source-switch" secondary><n-icon :component="FolderOpenOutline" /><span class="source-label">{{ sourceCaption }}</span><n-icon :component="ChevronDownOutline" /></n-button>
+                <n-button class="source-switch" secondary :title="sourceCaption">
+                  <template #icon><n-icon :component="FolderOpenOutline" /></template>
+                  <span class="source-label">{{ sourceCaption }}</span>
+                  <n-icon class="menu-chevron" :component="ChevronDownOutline" />
+                </n-button>
               </n-dropdown>
-              <template v-if="!store.isStaticSource">
+              <div v-if="!store.isStaticSource" class="device-controls">
                 <n-select class="device-select" :value="store.selectedSerial || null" :options="deviceOptions" :loading="store.loading" :placeholder="t('toolbar.noDevice')" :aria-label="t('device.title')" @update:value="handleDeviceChange" />
                 <n-select class="package-select" :value="store.selectedPackage || null" :options="packageOptions" :loading="store.packageLoading" :disabled="!store.canSelectPackage" clearable filterable :placeholder="t('toolbar.allPackages')" :aria-label="t('details.package')" @update:value="handlePackageChange" />
-                <n-button quaternary circle :loading="store.loading" :aria-label="t('workbench.refreshDevices')" :title="t('workbench.refreshDevices')" @click="store.refreshDevices"><n-icon :component="RefreshOutline" /></n-button>
-              </template>
+                <n-button quaternary circle :loading="store.loading" :aria-label="t('workbench.refreshDevices')" :title="t('workbench.refreshDevices')" @click="store.refreshDevices">
+                  <template #icon><n-icon :component="ReloadOutline" /></template>
+                </n-button>
+              </div>
               <span v-else class="source-file-name" :title="sourceFilePath || sourceFileName">{{ sourceFileName }}</span>
-              <div class="context-spacer"></div>
               <n-button class="build-toggle" :secondary="buildPanelOpen" :type="buildPanelOpen ? 'primary' : 'default'" :aria-pressed="buildPanelOpen" aria-controls="build-dock" @click="toggleBuildPanel"><template #icon><n-icon :component="HammerOutline" /></template>{{ t('workbench.buildRun') }}<span v-if="store.buildLoading || store.installLoading || store.launchLoading" class="running-dot"></span></n-button>
-              <n-dropdown trigger="click" :options="fileOptions" @select="handleFileSelect"><n-button quaternary>{{ t('workbench.fileMenu') }}<n-icon :component="ChevronDownOutline" /></n-button></n-dropdown>
-              <n-button quaternary circle :aria-label="t('workbench.settings')" :title="t('workbench.settings')" @click="openSettings()"><n-icon :component="SettingsOutline" /></n-button>
+              <n-dropdown trigger="click" :options="fileOptions" @select="handleFileSelect"><n-button quaternary>{{ t('workbench.fileMenu') }}<n-icon class="menu-chevron" :component="ChevronDownOutline" /></n-button></n-dropdown>
+              <n-button quaternary circle :aria-label="t('workbench.settings')" :title="t('workbench.settings')" @click="openSettings()">
+                <template #icon><n-icon :component="SettingsOutline" /></template>
+              </n-button>
             </div>
             <div class="query-bar">
               <div v-if="!store.isStaticSource" class="capture-controls">
                 <n-button v-if="!store.running" type="primary" :disabled="!store.canStart" :title="!store.canStart ? store.deviceHint || t('error.selectDevice') : ''" @click="store.start"><template #icon><n-icon :component="PlayOutline" /></template>{{ t('toolbar.start') }}</n-button>
                 <template v-else>
                   <n-button type="primary" @click="store.togglePause"><template #icon><n-icon :component="store.paused ? PlayOutline : PauseOutline" /></template>{{ store.paused ? t('toolbar.resume') : t('toolbar.pause') }}</n-button>
-                  <n-button quaternary circle :aria-label="t('toolbar.stop')" :title="t('toolbar.stop')" @click="store.stop"><n-icon :component="StopOutline" /></n-button>
+                  <n-button tertiary circle :aria-label="t('toolbar.stop')" :title="t('toolbar.stop')" @click="store.stop">
+                    <template #icon><n-icon :component="Stop" /></template>
+                  </n-button>
                 </template>
               </div>
               <n-input v-model:value="store.search" class="toolbar-search" clearable :aria-label="t('workbench.search')" :placeholder="t('workbench.searchPlaceholder')" />
               <n-select class="preset-select" :value="store.selectedPresetID || null" :options="store.presetOptions" clearable :placeholder="t('filter.applyPlaceholder')" :aria-label="t('filter.presets')" @update:value="handlePresetChange" />
-              <n-popover trigger="click" placement="bottom-end" raw>
-                <template #trigger><n-button class="level-filter-button"><span>{{ levelSummary }}</span><n-icon :component="ChevronDownOutline" /></n-button></template>
+              <n-popover v-model:show="levelFilterOpen" trigger="click" placement="bottom-end" raw>
+                <template #trigger><n-button class="level-filter-button" :aria-expanded="levelFilterOpen"><span>{{ levelSummary }}</span><n-icon class="menu-chevron" :component="ChevronDownOutline" /></n-button></template>
                 <div class="level-filter-popover">
                   <div class="level-filter-actions"><n-button size="tiny" tertiary :disabled="allLevelsSelected" @click="setAllLevels">{{ t('common.all') }}</n-button><n-button size="tiny" tertiary :disabled="store.levels.length === 0" @click="clearLevels">{{ t('common.none') }}</n-button></div>
                   <div class="level-filter-grid"><n-checkbox v-for="level in allLogLevels" :key="level" :checked="store.levels.includes(level)" @update:checked="(checked: boolean) => toggleLevel(level, checked)"><span :class="`level level-${level}`">{{ level }}</span></n-checkbox></div>
                 </div>
               </n-popover>
-              <n-popover trigger="click" placement="bottom-end" raw>
-                <template #trigger><n-button :type="activeFilterCount ? 'primary' : 'default'" :secondary="activeFilterCount > 0"><template #icon><n-icon :component="OptionsOutline" /></template>{{ t('workbench.filters') }}<span v-if="activeFilterCount" class="filter-count">{{ activeFilterCount }}</span></n-button></template>
+              <n-popover v-model:show="advancedFiltersOpen" trigger="click" placement="bottom-end" raw>
+                <template #trigger><n-button class="advanced-filter-button" :aria-expanded="advancedFiltersOpen" :type="activeFilterCount ? 'primary' : 'default'" :secondary="activeFilterCount > 0"><template #icon><n-icon :component="OptionsOutline" /></template>{{ t('workbench.filters') }}<span v-if="activeFilterCount" class="filter-count">{{ activeFilterCount }}</span></n-button></template>
                 <div class="advanced-filters">
                   <label>{{ t('filter.tagsPlaceholder') }}<n-input v-model:value="store.tagFilter" clearable @blur="store.saveCurrentWorkspace" /></label>
                   <label>{{ t('filter.excludePlaceholder') }}<n-input v-model:value="store.excludeKeyword" clearable @blur="store.saveCurrentWorkspace" /></label>
@@ -533,12 +554,14 @@ function handleWorkbenchKeyDown(event: KeyboardEvent) {
                 </div>
               </n-popover>
               <n-button class="issues-toggle" :type="detailsPanelOpen && detailsPanelTab === 'analysis' ? 'primary' : 'default'" :secondary="detailsPanelOpen && detailsPanelTab === 'analysis'" @click="openDetailsPanel('analysis')"><template #icon><n-icon :component="AnalyticsOutline" /></template>{{ t('workbench.issues', { count: store.analysisResults.length }) }}</n-button>
-              <n-button quaternary circle :disabled="store.logs.length === 0" :aria-label="t('toolbar.clear')" :title="t('toolbar.clear')" @click="store.clear"><n-icon :component="TrashOutline" /></n-button>
+              <n-button quaternary circle :disabled="store.logs.length === 0" :aria-label="t('toolbar.clear')" :title="t('toolbar.clear')" @click="store.clear">
+                <template #icon><n-icon :component="TrashOutline" /></template>
+              </n-button>
             </div>
             <div v-if="activeFilterCount" class="active-filters">
               <span>{{ t('workbench.activeFilters') }}</span>
-              <n-tag v-if="store.tagFilter" size="small" closable @close="store.tagFilter = ''; store.saveCurrentWorkspace()">Tag: {{ store.tagFilter }}</n-tag>
-              <n-tag v-if="store.excludeKeyword" size="small" closable @close="store.excludeKeyword = ''; store.saveCurrentWorkspace()">{{ t('workbench.exclude') }}: {{ store.excludeKeyword }}</n-tag>
+              <n-tag v-if="store.tagFilter" size="small" closable :title="store.tagFilter" @close="store.tagFilter = ''; store.saveCurrentWorkspace()">Tag: {{ store.tagFilter }}</n-tag>
+              <n-tag v-if="store.excludeKeyword" size="small" closable :title="store.excludeKeyword" @close="store.excludeKeyword = ''; store.saveCurrentWorkspace()">{{ t('workbench.exclude') }}: {{ store.excludeKeyword }}</n-tag>
               <n-tag v-if="store.regexEnabled" size="small" closable @close="store.regexEnabled = false; store.saveCurrentWorkspace()">Regex</n-tag>
             </div>
           </header>
@@ -555,7 +578,13 @@ function handleWorkbenchKeyDown(event: KeyboardEvent) {
             <transition name="build-slide">
               <section v-if="buildPanelOpen" id="build-dock" class="build-dock" :style="{ height: `${buildPanelHeight}px` }">
                 <div class="dock-resize" role="separator" aria-orientation="horizontal" :aria-label="t('workbench.resizeBuild')" tabindex="0" @pointerdown="startBuildResize" @keydown.up.prevent="resizeBuildPanel(20)" @keydown.down.prevent="resizeBuildPanel(-20)"></div>
-                <div class="dock-header"><strong><n-icon :component="HammerOutline" />{{ t('workbench.buildRun') }}</strong><span>{{ store.projectConfig.defaultBuildTask }}</span><n-button quaternary circle size="small" :aria-label="t('workbench.closeBuild')" @click="buildPanelOpen = false"><n-icon :component="CloseOutline" /></n-button></div>
+                <div class="dock-header">
+                  <strong><n-icon :component="HammerOutline" />{{ t('workbench.buildRun') }}</strong>
+                  <span :title="store.projectConfig.defaultBuildTask">{{ store.projectConfig.defaultBuildTask }}</span>
+                  <n-button quaternary circle size="small" :aria-label="t('workbench.closeBuild')" @click="buildPanelOpen = false">
+                    <template #icon><n-icon :component="CloseOutline" /></template>
+                  </n-button>
+                </div>
                 <BuildPanel />
               </section>
             </transition>
@@ -573,7 +602,7 @@ function handleWorkbenchKeyDown(event: KeyboardEvent) {
             <button v-if="!store.isStaticSource && store.deviceHint" class="link-button connection-link" @click="openSettings('connection')">{{ t('workbench.connectionSettings') }}</button>
           </footer>
 
-          <n-drawer v-model:show="settingsOpen" :width="520" placement="right">
+          <n-drawer v-model:show="settingsOpen" width="min(520px, 100vw)" placement="right">
             <n-drawer-content :title="t('workbench.settings')" closable>
               <n-tabs v-model:value="settingsTab" type="line" animated>
                 <n-tab-pane name="general" :tab="t('workbench.general')">
@@ -584,7 +613,14 @@ function handleWorkbenchKeyDown(event: KeyboardEvent) {
                 </n-tab-pane>
                 <n-tab-pane name="connection" :tab="t('device.title')">
                   <div class="settings-form">
-                    <label>{{ t('source.adbEngine') }}<div class="project-path-row"><n-input v-model:value="store.adbPathInput" :placeholder="t('source.adbPathPlaceholder')" @keyup.enter="store.useADBPath()" /><n-button :loading="store.loading" :aria-label="t('workbench.chooseADB')" @click="store.chooseADBExecutable"><n-icon :component="FolderOpenOutline" /></n-button></div></label>
+                    <label>{{ t('source.adbEngine') }}
+                      <div class="project-path-row">
+                        <n-input v-model:value="store.adbPathInput" :placeholder="t('source.adbPathPlaceholder')" @keyup.enter="store.useADBPath()" />
+                        <n-button :loading="store.loading" :aria-label="t('workbench.chooseADB')" @click="store.chooseADBExecutable">
+                          <template #icon><n-icon :component="FolderOpenOutline" /></template>
+                        </n-button>
+                      </div>
+                    </label>
                     <div class="panel-inline-actions"><n-button type="primary" :loading="store.loading" @click="store.useADBPath()">{{ t('source.useAdb') }}</n-button><n-button :loading="store.loading" @click="store.useADBPath('')">{{ t('source.autoDetect') }}</n-button></div>
                     <p class="settings-hint">{{ store.resolvedADBPath || t('common.currentAutoDetect') }}</p>
                     <n-alert v-if="store.deviceHint" type="warning" :show-icon="false">{{ store.deviceHint }}</n-alert>
@@ -614,7 +650,7 @@ function handleWorkbenchKeyDown(event: KeyboardEvent) {
             </n-drawer-content>
           </n-drawer>
 
-          <n-drawer v-model:show="store.presetManagerOpen" :width="380" placement="right">
+          <n-drawer v-model:show="store.presetManagerOpen" width="min(380px, 100vw)" placement="right">
             <n-drawer-content :title="t('filter.presets')" closable>
               <div class="settings-form"><label>{{ t('filter.namePlaceholder') }}<n-input v-model:value="store.presetDraftName" /></label><n-button type="primary" @click="store.saveCurrentFilter">{{ t('filter.saveCurrent') }}</n-button></div>
               <div class="preset-manager">
