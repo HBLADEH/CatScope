@@ -18,6 +18,21 @@ func TestParserThreadtime(t *testing.T) {
 	}
 }
 
+func TestParserThreadtimeWithYear(t *testing.T) {
+	parser := NewParser()
+
+	entry, ok := parser.Parse("2026-07-04 01:02:03.456  1234  5678 E AndroidRuntime: FATAL EXCEPTION: main")
+	if !ok {
+		t.Fatal("expected line with year to parse")
+	}
+	if entry.Timestamp != "2026-07-04 01:02:03.456" || entry.PID != 1234 || entry.TID != 5678 || entry.Level != "E" {
+		t.Fatalf("unexpected parsed fields: %+v", entry)
+	}
+	if entry.Tag != "AndroidRuntime" || entry.Message != "FATAL EXCEPTION: main" {
+		t.Fatalf("unexpected tag/message: %+v", entry)
+	}
+}
+
 func TestParserTagWithSpaces(t *testing.T) {
 	parser := NewParser()
 
