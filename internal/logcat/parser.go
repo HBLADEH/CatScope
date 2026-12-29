@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-var threadtimePattern = regexp.MustCompile(`^\s*(\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2}\.\d{3})\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s?(.*)$`)
+var threadtimePattern = regexp.MustCompile(`^\s*((?:\d{4}-)?\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2}\.\d{3})\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+):\s?(.*)$`)
 
 type Parser struct{}
 
