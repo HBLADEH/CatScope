@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### 修复与改进
+
+- 离线日志现在可解析带年份的 threadtime 行（`adb logcat -v threadtime -v year`），保留时间戳、PID/TID、级别和 Tag 过滤。
+
 ## [0.6.9] - 2026-12-22
 
 ### 修复与改进
